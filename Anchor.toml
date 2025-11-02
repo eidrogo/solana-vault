@@ -1,6 +1,10 @@
 [workspace]
 members = ["programs/vault", "programs/mock_strategy"]
 
+[toolchain]
+# Use platform-tools v1.47 which has Rust 1.84 (required for modern dependencies)
+tools-version = "v1.47"
+
 [provider]
 cluster = "localnet"
 wallet = "~/.config/solana/id.json"

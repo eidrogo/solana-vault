@@ -15,7 +15,7 @@ default = []
 
 [dependencies]
 anchor-lang = { version = "0.31.1" }
-anchor-spl = { version = "0.31.1", features = ["token", "associated-token"] }
+anchor-spl = { version = "0.31.1", features = ["token", "associated_token"] }
 mock_strategy = { path = "../mock_strategy", features = ["cpi" ] }
 
 

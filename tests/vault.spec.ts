@@ -17,7 +17,6 @@ describe("minimal-tokenized-vault", () => {
   const connection = provider.connection;
   const wallet = provider.wallet as anchor.Wallet;
 
-  // Workspace programs (Anchor auto-loads by name)
   const vaultProgram = anchor.workspace.Vault as Program<any>;
   const strategyProgram = anchor.workspace.MockStrategy as Program<any>;
 
@@ -36,7 +35,6 @@ describe("minimal-tokenized-vault", () => {
   const DECIMALS = 6;
 
   it("sets up test mint and user balances", async () => {
-    // Create underlying asset mint
     assetMint = await createMint(
       connection,
       wallet.payer,
@@ -45,7 +43,6 @@ describe("minimal-tokenized-vault", () => {
       DECIMALS
     );
 
-    // User asset ATA and initial mint
     const userAsset = await getOrCreateAssociatedTokenAccount(
       connection,
       wallet.payer,
@@ -65,7 +62,6 @@ describe("minimal-tokenized-vault", () => {
   });
 
   it("initializes the vault", async () => {
-    // PDAs
     [vaultPda] = PublicKey.findProgramAddressSync(
       [Buffer.from("vault"), assetMint.toBuffer()],
       vaultProgram.programId
@@ -79,7 +75,6 @@ describe("minimal-tokenized-vault", () => {
       vaultProgram.programId
     );
 
-    // Vault asset ATA (owner is PDA → allowOwnerOffCurve=true)
     vaultAssetAta = await getAssociatedTokenAddress(
       assetMint,
       vaultSignerPda,
@@ -101,14 +96,12 @@ describe("minimal-tokenized-vault", () => {
       })
       .rpc();
 
-    // Verify share mint decimals match asset
     const shareMintInfo = await connection.getParsedAccountInfo(shareMintPda);
     const decimals = (shareMintInfo.value?.data as any).parsed.info.decimals;
     if (decimals !== DECIMALS) throw new Error("share mint decimals mismatch");
   });
 
   it("deposits assets and mints proportional shares", async () => {
-    // Create user's share ATA lazily
     const shareAta = await getOrCreateAssociatedTokenAccount(
       connection,
       wallet.payer,
@@ -117,7 +110,6 @@ describe("minimal-tokenized-vault", () => {
     );
     userShareAta = shareAta.address;
 
-    // First deposit: 1:1 shares
     const deposit1 = new anchor.BN(1_000_000); // 1 token
     await vaultProgram.methods
       .deposit(deposit1)
@@ -136,13 +128,11 @@ describe("minimal-tokenized-vault", () => {
       })
       .rpc();
 
-    // Validate balances
     const vaultAssetAcc1 = await connection.getTokenAccountBalance(vaultAssetAta);
     const shareMintSupply1 = await connection.getTokenSupply(shareMintPda);
     if (Number(vaultAssetAcc1.value.amount) !== deposit1.toNumber()) throw new Error("vault assets mismatch");
     if (Number(shareMintSupply1.value.amount) !== deposit1.toNumber()) throw new Error("share supply mismatch");
 
-    // Second deposit: proportional shares with floor rounding (still 1:1 here)
     const deposit2 = new anchor.BN(500_000);
     await vaultProgram.methods
       .deposit(deposit2)
@@ -168,7 +158,6 @@ describe("minimal-tokenized-vault", () => {
   });
 
   it("invests via CPI to mock strategy (auth required)", async () => {
-    // Initialize strategy
     strategyState = Keypair.generate();
     await strategyProgram.methods
       .initStrategy(vaultSignerPda)
@@ -180,7 +169,6 @@ describe("minimal-tokenized-vault", () => {
       .signers([strategyState])
       .rpc();
 
-    // Strategy token account to receive assets
     const strategyOwner = wallet.publicKey;
     const ata = await getOrCreateAssociatedTokenAccount(
       connection,
@@ -190,7 +178,6 @@ describe("minimal-tokenized-vault", () => {
     );
     strategyTokenAccount = ata.address;
 
-    // Invest - only invest_authority (wallet) can call
     const investAmount = new anchor.BN(400_000);
     await vaultProgram.methods
       .investViaCpi(investAmount)
@@ -212,7 +199,6 @@ describe("minimal-tokenized-vault", () => {
     if (Number(vaultAssetAfter.value.amount) !== 1_100_000) throw new Error("vault assets not reduced by invest amount");
     if (Number(strategyAssetAfter.value.amount) !== 400_000) throw new Error("strategy token not funded");
 
-    // Verify strategy state incremented
     const acct = await strategyProgram.account.strategyState.fetch(strategyState.publicKey);
     if (!acct.totalStaked.eq(investAmount)) throw new Error("strategy stake not updated");
   });

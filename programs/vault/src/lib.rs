@@ -11,12 +11,11 @@ pub mod vault {
     pub fn initialize_vault(ctx: Context<InitializeVault>, invest_authority: Pubkey) -> Result<()> {
         let decimals = ctx.accounts.asset_mint.decimals;
 
-        // Record vault state
         let vault = &mut ctx.accounts.vault;
         vault.version = 1;
         vault.asset_mint = ctx.accounts.asset_mint.key();
         vault.share_mint = ctx.accounts.share_mint.key();
-        vault.vault_signer_bump = *ctx.bumps.get("vault_signer").unwrap();
+        vault.vault_signer_bump = ctx.bumps.vault_signer;
         vault.invest_authority = invest_authority;
         vault.total_assets = 0;
         vault.decimals = decimals;
@@ -38,7 +37,6 @@ pub mod vault {
         };
         require!(shares > 0, VaultError::ZeroShares);
 
-        // Transfer user's assets into the vault's asset ATA
         let cpi_accounts = Transfer {
             from: ctx.accounts.user_asset_ata.to_account_info(),
             to: ctx.accounts.vault_asset_ata.to_account_info(),
@@ -47,7 +45,6 @@ pub mod vault {
         let cpi_ctx = CpiContext::new(ctx.accounts.token_program.to_account_info(), cpi_accounts);
         token::transfer(cpi_ctx, amount)?;
 
-        // Mint vault shares to the user with PDA signer
         let vault_key = vault.key();
         let signer_seeds: &[&[u8]] = &[
             b"signer",
@@ -66,7 +63,6 @@ pub mod vault {
         );
         token::mint_to(cpi_ctx, shares)?;
 
-        // Update accounting
         vault.total_assets = vault
             .total_assets
             .checked_add(amount)
@@ -83,13 +79,14 @@ pub mod vault {
             VaultError::Unauthorized
         );
 
-        // First transfer assets from the vault's ATA to the provided strategy token account
         let vault = &ctx.accounts.vault;
+        let vault_key = vault.key();
         let signer_seeds: &[&[u8]] = &[
             b"signer",
-            vault.key().as_ref(),
+            vault_key.as_ref(),
             &[vault.vault_signer_bump],
         ];
+        let signer_seeds_slice = &[signer_seeds];
 
         let transfer_accounts = Transfer {
             from: ctx.accounts.vault_asset_ata.to_account_info(),
@@ -99,11 +96,10 @@ pub mod vault {
         let transfer_ctx = CpiContext::new_with_signer(
             ctx.accounts.token_program.to_account_info(),
             transfer_accounts,
-            &[signer_seeds],
+            signer_seeds_slice,
         );
         token::transfer(transfer_ctx, amount)?;
 
-        // Then CPI into the mock strategy to register stake with PDA signer
         let cpi_accounts = mock_strategy::cpi::accounts::StakeVaultAssets {
             state: ctx.accounts.strategy_state.to_account_info(),
             authority: ctx.accounts.vault_signer.to_account_info(),
@@ -111,7 +107,7 @@ pub mod vault {
         let cpi_ctx = CpiContext::new_with_signer(
             ctx.accounts.strategy_program.to_account_info(),
             cpi_accounts,
-            &[signer_seeds],
+            signer_seeds_slice,
         );
         mock_strategy::cpi::stake_vault_assets(cpi_ctx, amount)?;
 
@@ -165,14 +161,21 @@ pub struct InitializeVault<'info> {
 }
 
 #[derive(Accounts)]
+#[instruction()]
 pub struct Deposit<'info> {
+    #[account(mut)]
     pub depositor: Signer<'info>,
 
     pub asset_mint: Account<'info, Mint>,
-    #[account(mut, seeds = [b"vault", asset_mint.key().as_ref()], bump)]
+
+    #[account(
+        mut,
+        has_one = asset_mint,
+        has_one = share_mint
+    )]
     pub vault: Account<'info, Vault>,
 
-    #[account(mut, address = vault.share_mint)]
+    #[account(mut)]
     pub share_mint: Account<'info, Mint>,
 
     /// CHECK: PDA signer for minting and transfers
