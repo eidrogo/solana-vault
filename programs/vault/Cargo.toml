@@ -1,0 +1,21 @@
+[package]
+name = "vault"
+version = "0.1.0"
+description = "Minimal tokenized vault (deposit + invest)"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "vault"
+
+[features]
+no-entrypoint = []
+cpi = ["no-entrypoint"]
+default = []
+
+[dependencies]
+anchor-lang = { version = "0.31.1" }
+anchor-spl = { version = "0.31.1", features = ["token", "associated-token"] }
+mock_strategy = { path = "../mock_strategy", features = ["cpi" ] }
+
+

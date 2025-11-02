@@ -1,0 +1,8 @@
+[workspace]
+members = [
+    "programs/vault",
+    "programs/mock_strategy",
+]
+resolver = "2"
+
+

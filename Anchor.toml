@@ -1,0 +1,18 @@
+[workspace]
+members = ["programs/vault", "programs/mock_strategy"]
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[programs.localnet]
+vault = "8Q9J5G2mYkG2Q9o9o1gD5kQ3K1J2mWwq3J7rVx7c1F9A" # run `anchor keys sync` to update
+mock_strategy = "9vW1e4dZQd8x2o3XGq6d2kWLm6oU7r1hJHq8pYxv7W5k" # run `anchor keys sync` to update
+
+[registry]
+url = "https://anchor.projectserum.com"
+
+[scripts]
+test = "node --version && anchor test"
+
+

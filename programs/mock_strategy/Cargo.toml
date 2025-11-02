@@ -1,0 +1,19 @@
+[package]
+name = "mock_strategy"
+version = "0.1.0"
+description = "Mock strategy program for CPI testing"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "mock_strategy"
+
+[features]
+no-entrypoint = []
+cpi = ["no-entrypoint"]
+default = []
+
+[dependencies]
+anchor-lang = { version = "0.31.1" }
+
+
